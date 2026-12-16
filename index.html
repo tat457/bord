@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>みんなの紙とペン・ボードゲーム集</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 温かみのある丸ゴシックと手書き風フォント -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Yomogi&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Tone.js (効果音用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti (紙吹雪演出) -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* カスタムスタイル：方眼紙・ノート風の温かみのあるデザイン */
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #fdfbf7;
+            background-image: 
+                linear-gradient(to right, rgba(203, 213, 225, 0.4) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.4) 1px, transparent 1px);
+            background-size: 24px 24px;
+            color: #334155;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        .handwritten {
+            font-family: 'Yomogi', cursive, sans-serif;
+        }
+
+        /* 手描き風の枠線・影 */
+        .sketch-box {
+            background: #ffffff;
+            border: 3px solid #334155;
+            border-radius: 16px 22px 18px 20px / 20px 18px 22px 16px;
+            box-shadow: 4px 5px 0px #334155;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .sketch-btn {
+            border: 2.5px solid #334155;
+            border-radius: 14px 18px 15px 17px / 17px 15px 18px 14px;
+            box-shadow: 3px 4px 0px #334155;
+            transition: all 0.1s ease;
+        }
+        .sketch-btn:active {
+            transform: translate(2px, 3px);
+            box-shadow: 1px 1px 0px #334155;
+        }
+
+        /* サイコロアニメーション */
+        @keyframes diceShake {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-15deg) scale(1.1); }
+            50% { transform: rotate(15deg) scale(1.1); }
+            75% { transform: rotate(-10deg) scale(1.05); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+        .dice-rolling {
+            animation: diceShake 0.4s ease-in-out infinite;
+        }
+
+        /* キャンバスのレスポンシブ設定 */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white/90 backdrop-blur-sm border-b-2 border-slate-700 sticky top-0 z-30 px-4 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="goHome()">
+            <span class="text-2xl">✏️</span>
+            <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-800">紙とペン・ボードゲーム集</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <!-- サウンド切替ボタン -->
+            <button id="soundToggleBtn" onclick="toggleSound()" class="sketch-btn bg-amber-100 hover:bg-amber-200 px-3 py-1.5 text-sm font-bold flex items-center gap-1" title="効果音オン/オフ">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden sm:inline" id="soundText">音あり</span>
+            </button>
+            <!-- ホームに戻るボタン（ゲーム中のみ表示） -->
+            <button id="homeBtn" onclick="goHome()" class="hidden sketch-btn bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-sm font-bold flex items-center gap-1">
+                <span>🏠</span>
+                <span>一覧へ</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ領域 -->
+    <main class="flex-1 w-full max-w-4xl mx-auto p-3 sm:p-5 flex flex-col">
+
+        <!-- ==================== 1. ゲーム選択メニュー画面 ==================== -->
+        <section id="menuScreen" class="flex-1 flex flex-col gap-5 animate-fade-in">
+            <!-- イントロバナー -->
+            <div class="sketch-box p-4 sm:p-5 bg-gradient-to-r from-amber-50 to-orange-50 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                    <span class="inline-block bg-orange-500 text-white text-xs font-bold px-2.5 py-0.5 rounded-full mb-1">親子・友達と盛り上がる！</span>
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-800">どのボードあそびにする？</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1">紙とペンやコインを使った大人気あそびをアプリで再現！1台のスマホで2人対戦も、CPU対戦もできます。</p>
+                </div>
+                <!-- 対戦モード選択スイッチ -->
+                <div class="flex flex-col items-center bg-white p-2 rounded-xl border-2 border-slate-700 shrink-0 w-full sm:w-auto">
+                    <span class="text-[11px] font-bold text-slate-500 mb-1">対戦モード設定</span>
+                    <div class="flex gap-1 w-full sm:w-auto">
+                        <button id="modePvPBtn" onclick="setGameMode('pvp')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-black bg-sky-500 text-white border border-slate-700 transition">👥 2人で対戦</button>
+                        <button id="modeCpuBtn" onclick="setGameMode('cpu')" class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">🤖 CPUと対戦</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ゲームカード一覧 (グリッド) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-6">
+
+                <!-- ゲーム1: サイコロ三角陣取り (動画のゲーム) -->
+                <div onclick="startGame('triangle')" class="sketch-box p-4 cursor-pointer hover:-translate-y-1 hover:bg-sky-50/50 flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="bg-rose-100 text-rose-700 border border-rose-300 text-xs font-black px-2.5 py-0.5 rounded-full">🔥 動画のあそび！</span>
+                            <span class="text-xs font-bold text-slate-400">陣取り・運＆戦略</span>
+                        </div>
+                        <!-- ミニSVGイラスト -->
+                        <div class="h-32 bg-slate-50 rounded-xl border-2 border-dashed border-slate-300 mb-3 flex items-center justify-center overflow-hidden p-2">
+                            <svg viewBox="0 0 160 100" class="w-full h-full">
+                                <polygon points="30,75 80,25 125,70" fill="rgba(59,130,246,0.18)" stroke="#2563eb" stroke-width="3" stroke-linejoin="round"/>
+                                <circle cx="80" cy="56" r="7" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+                                <line x1="80" y1="25" x2="135" y2="25" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>
+                                <line x1="135" y1="25" x2="125" y2="70" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>
+                                <circle cx="30" cy="75" r="4.5" fill="#1e293b"/>
+                                <circle cx="80" cy="25" r="4.5" fill="#1e293b"/>
+                                <circle cx="125" cy="70" r="4.5" fill="#1e293b"/>
+                                <circle cx="135" cy="25" r="4.5" fill="#1e293b"/>
+                                <circle cx="25" cy="30" r="4.5" fill="#1e293b"/>
+                                <!-- サイコロアイコン -->
+                                <rect x="15" y="12" width="20" height="20" rx="4" fill="#10b981" stroke="#064e3b" stroke-width="1.5"/>
+                                <circle cx="21" cy="18" r="1.8" fill="white"/><circle cx="29" cy="26" r="1.8" fill="white"/><circle cx="25" cy="22" r="1.8" fill="white"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-black text-slate-800 group-hover:text-sky-600 transition">サイコロ三角陣取り</h3>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">サイコロの出た数だけ点と点を線でつなごう！三角形を作ったら自分の陣地ゲット！</p>
+                    </div>
+                    <div class="mt-4 pt-2 border-t border-slate-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500">対象: 5歳〜大人</span>
+                        <span class="text-xs font-black text-sky-600 group-hover:translate-x-1 transition">あそぶ ▶</span>
+                    </div>
+                </div>
+
+                <!-- ゲーム2: 先に3つ揃えよう！(五芒星・車輪陣取り) -->
+                <div onclick="startGame('star')" class="sketch-box p-4 cursor-pointer hover:-translate-y-1 hover:bg-amber-50/50 flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="bg-sky-100 text-sky-700 border border-sky-300 text-xs font-black px-2.5 py-0.5 rounded-full">ボードあそび</span>
+                            <span class="text-xs font-bold text-slate-400">思考力アップ</span>
+                        </div>
+                        <div class="h-32 bg-slate-50 rounded-xl border-2 border-dashed border-slate-300 mb-3 flex items-center justify-center p-2">
+                            <svg viewBox="0 0 160 100" class="w-full h-full">
+                                <!-- 五芒星 -->
+                                <polygon points="80,10 105,88 38,40 122,40 55,88" fill="none" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+                                <circle cx="80" cy="10" r="7" fill="#38bdf8" stroke="#0369a1" stroke-width="2"/>
+                                <circle cx="122" cy="40" r="7" fill="#facc15" stroke="#a16207" stroke-width="2"/>
+                                <circle cx="105" cy="88" r="7" fill="#38bdf8" stroke="#0369a1" stroke-width="2"/>
+                                <circle cx="55" cy="88" r="7" fill="#facc15" stroke="#a16207" stroke-width="2"/>
+                                <circle cx="38" cy="40" r="7" fill="#38bdf8" stroke="#0369a1" stroke-width="2"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-black text-slate-800 group-hover:text-amber-600 transition">星と車輪の3つ揃え</h3>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">3つのコマを置いてから線に沿って1マスずつ移動！直線で3つ揃えた人の勝ち！</p>
+                    </div>
+                    <div class="mt-4 pt-2 border-t border-slate-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500">盤面: 五芒星 / 車輪</span>
+                        <span class="text-xs font-black text-amber-600 group-hover:translate-x-1 transition">あそぶ ▶</span>
+                    </div>
+                </div>
+
+                <!-- ゲーム3: はしご反対側へ！(コイン移動レース) -->
+                <div onclick="startGame('ladder')" class="sketch-box p-4 cursor-pointer hover:-translate-y-1 hover:bg-emerald-50/50 flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="bg-emerald-100 text-emerald-700 border border-emerald-300 text-xs font-black px-2.5 py-0.5 rounded-full">親子で勝負</span>
+                            <span class="text-xs font-bold text-slate-400">駆け引きパズル</span>
+                        </div>
+                        <div class="h-32 bg-slate-50 rounded-xl border-2 border-dashed border-slate-300 mb-3 flex items-center justify-center p-2">
+                            <svg viewBox="0 0 160 100" class="w-full h-full">
+                                <rect x="62" y="8" width="36" height="84" fill="none" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="62" y1="22" x2="98" y2="22" stroke="#334155" stroke-width="2"/>
+                                <line x1="62" y1="36" x2="98" y2="36" stroke="#334155" stroke-width="2"/>
+                                <line x1="62" y1="50" x2="98" y2="50" stroke="#334155" stroke-width="2"/>
+                                <line x1="62" y1="64" x2="98" y2="64" stroke="#334155" stroke-width="2"/>
+                                <line x1="62" y1="78" x2="98" y2="78" stroke="#334155" stroke-width="2"/>
+                                <circle cx="80" cy="15" r="5.5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="80" cy="29" r="5.5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="80" cy="71" r="5.5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                                <circle cx="80" cy="85" r="5.5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-black text-slate-800 group-hover:text-emerald-600 transition">はしごコイン入れ替え</h3>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">1マス進むか、相手のコマを1つ飛び越えて反対側のゴールへ先に3つ運ぼう！</p>
+                    </div>
+                    <div class="mt-4 pt-2 border-t border-slate-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500">シンプル奥深い！</span>
+                        <span class="text-xs font-black text-emerald-600 group-hover:translate-x-1 transition">あそぶ ▶</span>
+                    </div>
+                </div>
+
+                <!-- ゲーム4: 砂時計の陣取りバトル -->
+                <div onclick="startGame('hourglass')" class="sketch-box p-4 cursor-pointer hover:-translate-y-1 hover:bg-purple-50/50 flex flex-col justify-between group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="bg-purple-100 text-purple-700 border border-purple-300 text-xs font-black px-2.5 py-0.5 rounded-full">🔥 動画のあそび！</span>
+                            <span class="text-xs font-bold text-slate-400">飛び越え陣取り</span>
+                        </div>
+                        <div class="h-32 bg-slate-50 rounded-xl border-2 border-dashed border-slate-300 mb-3 flex items-center justify-center p-2">
+                            <svg viewBox="0 0 160 100" class="w-full h-full">
+                                <line x1="42" y1="12" x2="118" y2="12" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="61" y1="31" x2="99" y2="31" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="61" y1="69" x2="99" y2="69" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="42" y1="88" x2="118" y2="88" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="42" y1="12" x2="118" y2="88" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="118" y1="12" x2="42" y2="88" stroke="#334155" stroke-width="2.5"/>
+                                <circle cx="42" cy="12" r="5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="80" cy="12" r="5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="118" cy="12" r="5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="61" cy="31" r="5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="99" cy="31" r="5" fill="#facc15" stroke="#a16207" stroke-width="1.5"/>
+                                <circle cx="61" cy="69" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                                <circle cx="99" cy="69" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                                <circle cx="42" cy="88" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                                <circle cx="80" cy="88" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                                <circle cx="118" cy="88" r="5" fill="#38bdf8" stroke="#0369a1" stroke-width="1.5"/>
+                            </svg>
+                        </div>
+                        <h3 class="text-lg font-black text-slate-800 group-hover:text-purple-600 transition">砂時計の飛び越え陣取り</h3>
+                        <p class="text-xs text-slate-600 mt-1 leading-relaxed">5枚ずつのコマを1マス動かすか、直線で相手のコマを飛び越えてゲット！全部取った方の勝ち！</p>
+                    </div>
+                    <div class="mt-4 pt-2 border-t border-slate-200 flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-500">逆転劇がアツい！</span>
+                        <span class="text-xs font-black text-purple-600 group-hover:translate-x-1 transition">あそぶ ▶</span>
+                    </div>
+                </div>
+
+                <!-- ゲーム5: 進化版〇×ゲーム (アルティメット三目並べ) -->
+                <div onclick="startGame('ultimate')" class="sketch-box p-4 cursor-pointer hover:-translate-y-1 hover:bg-indigo-50/50 flex flex-col justify-between group sm:col-span-2 lg:col-span-2">
+                    <div class="flex flex-col sm:flex-row gap-4 items-center">
+                        <div class="flex-1">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-indigo-100 text-indigo-700 border border-indigo-300 text-xs font-black px-2.5 py-0.5 rounded-full">進化版マルバツ</span>
+                                <span class="text-xs font-bold text-slate-400">頭フル回転！</span>
+                            </div>
+                            <h3 class="text-lg font-black text-slate-800 group-hover:text-indigo-600 transition">進化版〇×ゲーム（9マス×9マス）</h3>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                ただの〇×ゲームじゃない！自分が置いたマスの位置によって、次に相手が打てる大きな枠が決まる頭脳バトル！大きな枠を3つ揃えた人が優勝！
+                            </p>
+                            <div class="mt-3 flex items-center justify-between">
+                                <span class="text-xs font-bold text-slate-500">小学生〜大人まで大ハマり</span>
+                                <span class="text-xs font-black text-indigo-600 group-hover:translate-x-1 transition">あそぶ ▶</span>
+                            </div>
+                        </div>
+                        <div class="w-full sm:w-44 h-28 bg-slate-50 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center p-2 shrink-0">
+                            <svg viewBox="0 0 120 90" class="w-full h-full">
+                                <!-- 3x3の大枠 -->
+                                <line x1="45" y1="5" x2="45" y2="85" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="75" y1="5" x2="75" y2="85" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="15" y1="32" x2="105" y2="32" stroke="#334155" stroke-width="2.5"/>
+                                <line x1="15" y1="58" x2="105" y2="58" stroke="#334155" stroke-width="2.5"/>
+                                <!-- ミニグリッド装飾 -->
+                                <circle cx="30" cy="18" r="7" fill="none" stroke="#f97316" stroke-width="2.5"/>
+                                <path d="M54,39 L66,51 M66,39 L54,51" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round"/>
+                                <circle cx="90" cy="72" r="7" fill="none" stroke="#f97316" stroke-width="2.5"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== 2. ゲームプレイ画面 ==================== -->
+        <section id="playScreen" class="hidden flex-1 flex flex-col gap-3">
+            
+            <!-- ゲーム上部ステータス＆操作バー -->
+            <div class="sketch-box p-3 flex flex-wrap items-center justify-between gap-2 bg-white">
+                <div class="flex items-center gap-2">
+                    <h2 id="currentGameTitle" class="text-base sm:text-lg font-black text-slate-800">ゲームタイトル</h2>
+                    <button onclick="showRuleModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-400 rounded-full px-2.5 py-0.5 text-xs font-bold flex items-center gap-1">
+                        <span>❓</span>
+                        <span>ルール</span>
+                    </button>
+                </div>
+
+                <!-- ゲーム固有のオプション（点数や盤面切替など） -->
+                <div id="gameOptionsBar" class="flex items-center gap-2"></div>
+
+                <button onclick="resetCurrentGame()" class="sketch-btn bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1 text-xs font-black flex items-center gap-1">
+                    <span>🔄</span>
+                    <span>最初から</span>
+                </button>
+            </div>
+
+            <!-- プレイヤー情報・ターン表示バー -->
+            <div class="grid grid-cols-2 gap-2 sm:gap-4">
+                <!-- プレイヤー1 (青) -->
+                <div id="p1Card" class="sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all border-blue-500 bg-blue-50/70">
+                    <div class="flex items-center gap-2">
+                        <span id="p1Badge" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-500 text-white font-black flex items-center justify-center text-sm border-2 border-slate-800">P1</span>
+                        <div>
+                            <div id="p1Name" class="text-xs sm:text-sm font-black text-slate-800">プレイヤー1 (青)</div>
+                            <div id="p1Sub" class="text-[11px] font-bold text-blue-700">あなたの番です！</div>
+                        </div>
+                    </div>
+                    <div id="p1Score" class="text-xl sm:text-2xl font-black text-blue-600">0</div>
+                </div>
+
+                <!-- プレイヤー2 (ピンク/黄) -->
+                <div id="p2Card" class="sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all opacity-65">
+                    <div class="flex items-center gap-2">
+                        <span id="p2Badge" class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-pink-500 text-white font-black flex items-center justify-center text-sm border-2 border-slate-800">P2</span>
+                        <div>
+                            <div id="p2Name" class="text-xs sm:text-sm font-black text-slate-800">プレイヤー2 (ピンク)</div>
+                            <div id="p2Sub" class="text-[11px] font-bold text-slate-500">待機中</div>
+                        </div>
+                    </div>
+                    <div id="p2Score" class="text-xl sm:text-2xl font-black text-pink-600">0</div>
+                </div>
+            </div>
+
+            <!-- 案内メッセージ＆サイコロエリア -->
+            <div id="actionBanner" class="sketch-box px-3 py-2 bg-amber-50 flex flex-wrap items-center justify-between gap-2">
+                <div id="guideMessage" class="text-xs sm:text-sm font-bold text-slate-800 flex-1">
+                    点と点をタップして線をつなごう！
+                </div>
+                <!-- サイコロUI（サイコロ三角陣取り用） -->
+                <div id="diceControls" class="hidden flex items-center gap-2">
+                    <span id="remainingLinesBadge" class="bg-white border-2 border-slate-700 px-2.5 py-1 rounded-lg text-xs font-black text-slate-700">
+                        残り: 0本
+                    </span>
+                    <button id="rollDiceBtn" onclick="rollTriangleDice()" class="sketch-btn bg-emerald-400 hover:bg-emerald-500 text-slate-900 px-3 py-1.5 text-xs sm:text-sm font-black flex items-center gap-1.5">
+                        <span id="diceFace" class="text-lg">🎲</span>
+                        <span>サイコロを振る</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ボード描画エリア（キャンバス または グリッドUI） -->
+            <div class="sketch-box flex-1 min-h-[360px] sm:min-h-[440px] relative overflow-hidden bg-white flex items-center justify-center p-2">
+                <!-- 手描き紙風キャンバス -->
+                <canvas id="boardCanvas" class="w-full h-full cursor-pointer"></canvas>
+                
+                <!-- 進化版〇×ゲーム用HTMLグリッドコンテナ -->
+                <div id="ultimateGridContainer" class="hidden w-full max-w-[420px] aspect-square grid grid-cols-3 gap-1.5 sm:gap-2 p-1.5 bg-slate-700 rounded-xl"></div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ==================== モーダル: ルール説明 ==================== -->
+    <div id="ruleModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="sketch-box max-w-md w-full p-5 bg-white animate-fade-in">
+            <div class="flex items-center justify-between border-b-2 border-slate-200 pb-2 mb-3">
+                <h3 id="ruleModalTitle" class="text-lg font-black text-slate-800 flex items-center gap-1.5">
+                    <span>📖</span>
+                    <span>あそびかた</span>
+                </h3>
+                <button onclick="closeRuleModal()" class="text-slate-400 hover:text-slate-700 text-xl font-black px-2">✕</button>
+            </div>
+            <div id="ruleModalBody" class="text-sm text-slate-700 space-y-2.5 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+            </div>
+            <div class="mt-5 text-center">
+                <button onclick="closeRuleModal()" class="sketch-btn bg-sky-400 hover:bg-sky-500 text-slate-900 font-black px-6 py-2 text-sm w-full">
+                    わかった！あそぶ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== モーダル: 勝敗結果 ==================== -->
+    <div id="winModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="sketch-box max-w-sm w-full p-6 bg-white text-center">
+            <div class="text-5xl mb-2">🏆</div>
+            <h3 id="winTitle" class="text-2xl font-black text-slate-800 mb-1">プレイヤー1の勝ち！</h3>
+            <p id="winSubtitle" class="text-sm font-bold text-slate-600 mb-5">おめでとうございます！</p>
+            <div class="flex gap-2">
+                <button onclick="closeWinModal(); goHome();" class="sketch-btn flex-1 bg-slate-100 hover:bg-slate-200 py-2.5 text-sm font-black text-slate-700">
+                    ゲーム一覧
+                </button>
+                <button onclick="closeWinModal(); resetCurrentGame();" class="sketch-btn flex-1 bg-amber-400 hover:bg-amber-500 py-2.5 text-sm font-black text-slate-900">
+                    もう1回あそぶ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           1. グローバル状態・音響システム (Tone.js)
+           ========================================================================== */
+        let soundEnabled = true;
+        let synth = null;
+        let gameMode = 'pvp'; // 'pvp' (2人対戦) or 'cpu' (CPU対戦)
+        let currentGame = null;
+        let cpuTimer = null;
+
+        // サウンド初期化・再生ヘルパー
+        function playTone(type) {
+            if (!soundEnabled) return;
+            try {
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    synth.volume.value = -8;
+                }
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'tap') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                } else if (type === 'draw') {
+                    synth.triggerAttackRelease('E5', '16n', now);
+                } else if (type === 'point') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                } else if (type === 'dice') {
+                    synth.triggerAttackRelease(['G4', 'B4', 'D5'], '32n', now);
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease('A3', '16n', now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = soundEnabled ? '音あり' : '音なし';
+            if (soundEnabled) playTone('tap');
+        }
+
+        function setGameMode(mode) {
+            gameMode = mode;
+            playTone('tap');
+            const pvpBtn = document.getElementById('modePvPBtn');
+            const cpuBtn = document.getElementById('modeCpuBtn');
+            if (mode === 'pvp') {
+                pvpBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-black bg-sky-500 text-white border border-slate-700 transition';
+                cpuBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            } else {
+                cpuBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 text-white border border-slate-700 transition';
+                pvpBtn.className = 'flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+            }
+        }
+
+        /* ==========================================================================
+           2. 画面遷移・UI更新ユーティリティ
+           ========================================================================== */
+        const canvas = document.getElementById('boardCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function goHome() {
+            clearTimeout(cpuTimer);
+            currentGame = null;
+            document.getElementById('menuScreen').classList.remove('hidden');
+            document.getElementById('playScreen').classList.add('hidden');
+            document.getElementById('homeBtn').classList.add('hidden');
+            playTone('tap');
+        }
+
+        function showRuleModal() {
+            if (!currentGame) return;
+            const rules = GAME_RULES[currentGame];
+            document.getElementById('ruleModalTitle').innerHTML = `<span>📖</span><span>${rules.title}のルール</span>`;
+            document.getElementById('ruleModalBody').innerHTML = rules.html;
+            document.getElementById('ruleModal').classList.remove('hidden');
+            playTone('tap');
+        }
+
+        function closeRuleModal() {
+            document.getElementById('ruleModal').classList.add('hidden');
+            playTone('tap');
+        }
+
+        function showWinModal(winner, subtitle) {
+            clearTimeout(cpuTimer);
+            playTone('win');
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+            }
+            const titleEl = document.getElementById('winTitle');
+            if (winner === 0) {
+                titleEl.textContent = '引き分け！';
+            } else if (winner === 1) {
+                titleEl.textContent = gameMode === 'cpu' ? 'あなたの勝ち！🎉' : 'プレイヤー1の勝ち！🎉';
+            } else {
+                titleEl.textContent = gameMode === 'cpu' ? 'CPUの勝ち！🤖' : 'プレイヤー2の勝ち！🎉';
+            }
+            document.getElementById('winSubtitle').textContent = subtitle || 'おつかれさまでした！';
+            document.getElementById('winModal').classList.remove('hidden');
+        }
+
+        function closeWinModal() {
+            document.getElementById('winModal').classList.add('hidden');
+        }
+
+        function updateTurnUI(turn, p1ScoreText, p2ScoreText, p1ColorName = '青', p2ColorName = 'ピンク') {
+            const p1Card = document.getElementById('p1Card');
+            const p2Card = document.getElementById('p2Card');
+            const p1Name = document.getElementById('p1Name');
+            const p2Name = document.getElementById('p2Name');
+            const p1Sub = document.getElementById('p1Sub');
+            const p2Sub = document.getElementById('p2Sub');
+
+            p1Name.textContent = gameMode === 'cpu' ? `あなた (${p1ColorName})` : `プレイヤー1 (${p1ColorName})`;
+            p2Name.textContent = gameMode === 'cpu' ? `CPU (${p2ColorName})` : `プレイヤー2 (${p2ColorName})`;
+
+            document.getElementById('p1Score').textContent = p1ScoreText;
+            document.getElementById('p2Score').textContent = p2ScoreText;
+
+            if (turn === 1) {
+                p1Card.className = 'sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all border-blue-500 bg-blue-50/90 scale-[1.01]';
+                p2Card.className = 'sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all opacity-60 bg-white';
+                p1Sub.textContent = '★ あなたの番！';
+                p1Sub.className = 'text-[11px] font-black text-blue-600';
+                p2Sub.textContent = '待機中';
+                p2Sub.className = 'text-[11px] font-bold text-slate-400';
+            } else {
+                p2Card.className = 'sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all border-pink-500 bg-pink-50/90 scale-[1.01]';
+                p1Card.className = 'sketch-box p-2.5 sm:p-3 flex items-center justify-between transition-all opacity-60 bg-white';
+                p2Sub.textContent = gameMode === 'cpu' ? '🤖 CPU思考中...' : '★ あなたの番！';
+                p2Sub.className = 'text-[11px] font-black text-pink-600';
+                p1Sub.textContent = '待機中';
+                p1Sub.className = 'text-[11px] font-bold text-slate-400';
+            }
+        }
+
+        function setGuide(text) {
+            document.getElementById('guideMessage').textContent = text;
+        }
+
+        // ルール辞書
+        const GAME_RULES = {
+            triangle: {
+                title: 'サイコロ三角陣取り',
+                html: `
+                    <p><strong>1. サイコロを振る：</strong>自分の番が来たらサイコロを振ります。出た目の数だけ線を引けます。</p>
+                    <p><strong>2. 点と点をつなぐ：</strong>2つの点を順番にタップしてまっすぐな線を引きます（すでに引いてある線や、他の線と交差する線は引けません）。</p>
+                    <p><strong>3. 三角形を作ったら得点！：</strong>自分の線で三角形（中に他の点が入っていない最小の三角形）が完成すると、自分のマークが付き1ポイント獲得！</p>
+                    <p><strong>4. 勝敗：</strong>もうどこにも線が引けなくなったらゲーム終了！三角形を多く作った人の勝ちです。</p>
+                `
+            },
+            star: {
+                title: '星と車輪の3つ揃え',
+                html: `
+                    <p><strong>1. コマを置く（前半）：</strong>交互に空いている丸に自分のコマを3個ずつ置きます。</p>
+                    <p><strong>2. コマを動かす（後半）：</strong>3個置き終わったら、自分のコマをタップして選び、<strong>線でつながった隣の空きマス</strong>へ1マス動かします。</p>
+                    <p><strong>3. 勝敗：</strong>直線で自分のコマを<strong>3つ一列に揃えた人</strong>の勝ちです！</p>
+                `
+            },
+            ladder: {
+                title: 'はしごコイン入れ替え',
+                html: `
+                    <p><strong>1. ゴールを目指そう：</strong>下の青いコマ3つは一番上の3マスへ、上の黄色いコマ3つは一番下の3マスへ移動させます。</p>
+                    <p><strong>2. 動かし方（前後移動と飛び越え）：</strong>自分のコマをタップすると移動できるマスが緑色に光ります。</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>前後どちらかの隣が空いていれば<strong>1マス移動</strong>できます。</li>
+                        <li>隣のマスにコマ（相手でも自分でもOK）が1つあり、その1つ奥が空いていれば<strong>飛び越え（ジャンプ）</strong>ができます！</li>
+                    </ul>
+                    <p><strong>3. 勝敗：</strong>先に3つすべてのコマを反対側のゴールに運んだ人の勝ちです！</p>
+                `
+            },
+            hourglass: {
+                title: '砂時計の飛び越え陣取り',
+                html: `
+                    <p><strong>1. 5枚ずつスタート：</strong>上下に5枚ずつのコマを置いてスタートします。中央の交点（1か所）だけ空いています。</p>
+                    <p><strong>2. 動かし方（2通り）：</strong>自分のコマをタップすると移動できる場所が光ります。</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>線に沿って隣の空きマスへ<strong>1マス移動</strong>できます。</li>
+                        <li>一直線上の隣に<strong>相手のコマ</strong>があり、その1つ先のマスが空いていれば<strong>飛び越えて相手のコマをゲット</strong>できます！</li>
+                    </ul>
+                    <p><strong>3. 勝敗：</strong>相手のコマをすべて取った人（または相手が動けなくなった場合）の勝ちです！</p>
+                `
+            },
+            ultimate: {
+                title: '進化版〇×ゲーム',
+                html: `
+                    <p><strong>1. 9つの小さな〇×ゲーム：</strong>大きな3×3のマスの中に、小さな3×3の〇×ゲームが入っています。</p>
+                    <p><strong>2. 打てる場所のルール：</strong>あなたが小さなマスの中で「右上」に置いたら、次の相手は<strong>大きな枠の「右上」のエリア</strong>にしか打てません！（そのエリアがすでに決着済み・満杯ならどこでも打てます）</p>
+                    <p><strong>3. 勝敗：</strong>小さなエリアで3つ揃えると、その大きな枠を獲得！大きな枠をタテ・ヨコ・ナナメに3つ揃えた人の勝ちです！</p>
+                `
+            }
+        };
+
+        /* ==========================================================================
+           3. ゲーム起動＆キャンバスリサイズ管理
+           ========================================================================== */
+        function startGame(gameId) {
+            clearTimeout(cpuTimer);
+            currentGame = gameId;
+            playTone('tap');
+
+            document.getElementById('menuScreen').classList.add('hidden');
+            document.getElementById('playScreen').classList.remove('hidden');
+            document.getElementById('homeBtn').classList.remove('hidden');
+
+            // UI表示切り替え
+            const isUltimate = (gameId === 'ultimate');
+            canvas.classList.toggle('hidden', isUltimate);
+            document.getElementById('ultimateGridContainer').classList.toggle('hidden', !isUltimate);
+            document.getElementById('diceControls').classList.toggle('hidden', gameId !== 'triangle');
+
+            // ゲームごとの初期化
+            resetCurrentGame();
+        }
+
+        function resetCurrentGame() {
+            clearTimeout(cpuTimer);
+            if (!currentGame) return;
+
+            const optionsBar = document.getElementById('gameOptionsBar');
+            optionsBar.innerHTML = '';
+
+            if (currentGame === 'triangle') {
+                document.getElementById('currentGameTitle').textContent = 'サイコロ三角陣取り';
+                optionsBar.innerHTML = `
+                    <select id="triDotCountSelect" onchange="initTriangleGame(Number(this.value))" class="border-2 border-slate-700 rounded-lg px-2 py-1 text-xs font-bold bg-slate-50">
+                        <option value="8">点 8個 (サクッと)</option>
+                        <option value="11" selected>点 11個 (ふつう)</option>
+                        <option value="14">点 14個 (じっくり)</option>
+                    </select>
+                `;
+                initTriangleGame(11);
+            } else if (currentGame === 'star') {
+                document.getElementById('currentGameTitle').textContent = '星と車輪の3つ揃え';
+                optionsBar.innerHTML = `
+                    <select id="starBoardSelect" onchange="initStarGame(this.value)" class="border-2 border-slate-700 rounded-lg px-2 py-1 text-xs font-bold bg-slate-50">
+                        <option value="star" selected>五芒星ボード</option>
+                        <option value="wheel">車輪ボード</option>
+                    </select>
+                `;
+                initStarGame('star');
+            } else if (currentGame === 'ladder') {
+                document.getElementById('currentGameTitle').textContent = 'はしごコイン入れ替え';
+                initLadderGame();
+            } else if (currentGame === 'hourglass') {
+                document.getElementById('currentGameTitle').textContent = '砂時計の飛び越え陣取り';
+                initHourglassGame();
+            } else if (currentGame === 'ultimate') {
+                document.getElementById('currentGameTitle').textContent = '進化版〇×ゲーム';
+                initUltimateGame();
+            }
+
+            resizeCanvas();
+        }
+
+        function resizeCanvas() {
+            if (!canvas || canvas.classList.contains('hidden')) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = (rect.width - 16) * dpr;
+            canvas.height = (rect.height - 16) * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            renderCurrentCanvas();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function renderCurrentCanvas() {
+            if (currentGame === 'triangle') renderTriangleBoard();
+            else if (currentGame === 'star') renderStarBoard();
+            else if (currentGame === 'ladder') renderLadderBoard();
+            else if (currentGame === 'hourglass') renderHourglassBoard();
+        }
+
+        /* ==========================================================================
+           4. ゲーム①：サイコロ三角陣取り (動画のゲーム完全再現)
+           ========================================================================== */
+        let triState = {};
+
+        function initTriangleGame(numDots = 11) {
+            // ランダムだが重なりすぎない点の配置を生成（正規化座標 0.08 ~ 0.92）
+            const dots = [];
+            let attempts = 0;
+            const minDist = numDots <= 8 ? 0.22 : (numDots <= 11 ? 0.19 : 0.16);
+
+            while (dots.length < numDots && attempts < 2000) {
+                attempts++;
+                const x = 0.1 + Math.random() * 0.8;
+                const y = 0.1 + Math.random() * 0.8;
+                let ok = true;
+                for (const d of dots) {
+                    if (Math.hypot(d.x - x, d.y - y) < minDist) {
+                        ok = false;
+                        break;
+                    }
+                }
+                // 3点が一直線上に並びすぎないようチェック
+                if (ok && dots.length >= 2) {
+                    for (let i = 0; i < dots.length; i++) {
+                        for (let j = i + 1; j < dots.length; j++) {
+                            const area = Math.abs((dots[j].x - dots[i].x) * (y - dots[i].y) - (dots[j].y - dots[i].y) * (x - dots[i].x));
+                            if (area < 0.012) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if (!ok) break;
+                    }
+                }
+                if (ok) dots.push({ id: dots.length, x, y });
+            }
+
+            triState = {
+                dots,
+                edges: [], // { u, v, player }
+                triangles: [], // { a, b, c, player }
+                turn: 1,
+                diceRolled: false,
+                diceValue: 0,
+                linesLeft: 0,
+                selectedDot: null,
+                scores: { 1: 0, 2: 0 },
+                gameOver: false
+            };
+
+            updateTriangleUI();
+            renderTriangleBoard();
+        }
+
+        function updateTriangleUI() {
+            updateTurnUI(triState.turn, `${triState.scores[1]}個`, `${triState.scores[2]}個`, '青ペン', 'ピンクペン');
+            const rollBtn = document.getElementById('rollDiceBtn');
+            const remBadge = document.getElementById('remainingLinesBadge');
+
+            remBadge.textContent = `残り: ${triState.linesLeft}本`;
+
+            if (triState.gameOver) {
+                rollBtn.disabled = true;
+                rollBtn.classList.add('opacity-50');
+                return;
+            }
+
+            if (triState.turn === 2 && gameMode === 'cpu') {
+                rollBtn.disabled = true;
+                rollBtn.classList.add('opacity-50');
+                setGuide('CPUがサイコロを振って線を引いています...');
+                return;
+            }
+
+            if (!triState.diceRolled) {
+                rollBtn.disabled = false;
+                rollBtn.classList.remove('opacity-50');
+                setGuide('「サイコロを振る」ボタンを押してください！');
+            } else {
+                rollBtn.disabled = true;
+                rollBtn.classList.add('opacity-50');
+                setGuide(`あと ${triState.linesLeft} 本線を引けます。点と点をタップ！`);
+            }
+        }
+
+        function rollTriangleDice() {
+            if (triState.diceRolled || triState.gameOver) return;
+            playTone('dice');
+            const diceEl = document.getElementById('diceFace');
+            diceEl.classList.add('dice-rolling');
+
+            const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            let count = 0;
+            const interval = setInterval(() => {
+                diceEl.textContent = faces[Math.floor(Math.random() * 6)];
+                count++;
+                if (count >= 6) {
+                    clearInterval(interval);
+                    diceEl.classList.remove('dice-rolling');
+                    const val = Math.floor(Math.random() * 6) + 1;
+                    diceEl.textContent = faces[val - 1];
+                    triState.diceValue = val;
+                    triState.linesLeft = val;
+                    triState.diceRolled = true;
+                    updateTriangleUI();
+
+                    if (triState.turn === 2 && gameMode === 'cpu') {
+                        cpuTimer = setTimeout(cpuPlayTriangleStep, 600);
+                    }
+                }
+            }, 60);
+        }
+
+        // 線分交差判定
+        function segmentsIntersect(p1, p2, p3, p4) {
+            if (p1.id === p3.id || p1.id === p4.id || p2.id === p3.id || p2.id === p4.id) return false;
+            const ccw = (A, B, C) => (C.y - A.y) * (B.x - A.x) > (B.y - A.y) * (C.x - A.x);
+            return (ccw(p1, p3, p4) !== ccw(p2, p3, p4)) && (ccw(p1, p2, p3) !== ccw(p1, p2, p4));
+        }
+
+        // 点Pが三角形ABCの内部にあるか判定
+        function pointInTriangle(p, a, b, c) {
+            const area = 0.5 * (-b.y * c.x + a.y * (-b.x + c.x) + a.x * (b.y - c.y) + b.x * c.y);
+            const s = 1 / (2 * area) * (a.y * c.x - a.x * c.y + (c.y - a.y) * p.x + (a.x - c.x) * p.y);
+            const t = 1 / (2 * area) * (a.x * b.y - a.y * b.x + (a.y - b.y) * p.x + (b.x - a.x) * p.y);
+            return s > 0.001 && t > 0.001 && (1 - s - t) > 0.001;
+        }
+
+        function canAddTriangleEdge(u, v) {
+            if (u === v) return false;
+            // 既存エッジ確認
+            for (const e of triState.edges) {
+                if ((e.u === u && e.v === v) || (e.u === v && e.v === u)) return false;
+            }
+            const p1 = triState.dots[u];
+            const p2 = triState.dots[v];
+            // 交差確認
+            for (const e of triState.edges) {
+                if (segmentsIntersect(p1, p2, triState.dots[e.u], triState.dots[e.v])) return false;
+            }
+            // 線分上に他の点が乗っていないか確認
+            for (const d of triState.dots) {
+                if (d.id === u || d.id === v) continue;
+                const d1 = Math.hypot(d.x - p1.x, d.y - p1.y);
+                const d2 = Math.hypot(d.x - p2.x, d.y - p2.y);
+                const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+                if (Math.abs((d1 + d2) - dist) < 0.008) return false;
+            }
+            return true;
+        }
+
+        function getAllValidTriangleMoves() {
+            const moves = [];
+            const n = triState.dots.length;
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    if (canAddTriangleEdge(i, j)) moves.push([i, j]);
+                }
+            }
+            return moves;
+        }
+
+        function addTriangleEdge(u, v) {
+            if (!canAddTriangleEdge(u, v)) return false;
+
+            const player = triState.turn;
+            triState.edges.push({ u, v, player });
+
+            // 新しく完成した三角形を検出（中に他の点を含まない最小三角形のみ）
+            let newTris = 0;
+            const n = triState.dots.length;
+            const hasEdge = (a, b) => triState.edges.some(e => (e.u === a && e.v === b) || (e.u === b && e.v === a));
+
+            for (let w = 0; w < n; w++) {
+                if (w === u || w === v) continue;
+                if (hasEdge(u, w) && hasEdge(v, w)) {
+                    // 三角形(u, v, w)の内部に他の点がないか確認
+                    let containsDot = false;
+                    for (let k = 0; k < n; k++) {
+                        if (k === u || k === v || k === w) continue;
+                        if (pointInTriangle(triState.dots[k], triState.dots[u], triState.dots[v], triState.dots[w])) {
+                            containsDot = true;
+                            break;
+                        }
+                    }
+                    if (!containsDot) {
+                        const sorted = [u, v, w].sort((a, b) => a - b);
+                        const exists = triState.triangles.some(t => t.a === sorted[0] && t.b === sorted[1] && t.c === sorted[2]);
+                        if (!exists) {
+                            triState.triangles.push({ a: sorted[0], b: sorted[1], c: sorted[2], player });
+                            triState.scores[player]++;
+                            newTris++;
+                        }
+                    }
+                }
+            }
+
+            if (newTris > 0) {
+                playTone('point');
+            } else {
+                playTone('draw');
+            }
+
+            triState.linesLeft--;
+            triState.selectedDot = null;
+
+            // もう引ける線が残っているか確認
+            const validMoves = getAllValidTriangleMoves();
+            if (validMoves.length === 0) {
+                triState.gameOver = true;
+                triState.linesLeft = 0;
+                updateTriangleUI();
+                renderTriangleBoard();
+                const s1 = triState.scores[1];
+                const s2 = triState.scores[2];
+                const winner = s1 > s2 ? 1 : (s2 > s1 ? 2 : 0);
+                setTimeout(() => showWinModal(winner, `青 ${s1}個 vs ピンク ${s2}個`), 500);
+                return true;
+            }
+
+            // 残り本数が0になったらターン交代
+            if (triState.linesLeft <= 0) {
+                triState.turn = triState.turn === 1 ? 2 : 1;
+                triState.diceRolled = false;
+                triState.linesLeft = 0;
+                updateTriangleUI();
+                renderTriangleBoard();
+
+                if (triState.turn === 2 && gameMode === 'cpu') {
+                    cpuTimer = setTimeout(rollTriangleDice, 700);
+                }
+            } else {
+                updateTriangleUI();
+                renderTriangleBoard();
+                if (triState.turn === 2 && gameMode === 'cpu') {
+                    cpuTimer = setTimeout(cpuPlayTriangleStep, 550);
+                }
+            }
+
+            return true;
+        }
+
+        function cpuPlayTriangleStep() {
+            if (triState.gameOver || triState.turn !== 2 || !triState.diceRolled) return;
+            const moves = getAllValidTriangleMoves();
+            if (moves.length === 0) return;
+
+            // 三角形を作れる手があれば優先、なければランダム
+            let bestMove = moves[Math.floor(Math.random() * moves.length)];
+            const hasEdge = (a, b) => triState.edges.some(e => (e.u === a && e.v === b) || (e.u === b && e.v === a));
+            for (const [u, v] of moves) {
+                for (let w = 0; w < triState.dots.length; w++) {
+                    if (w !== u && w !== v && hasEdge(u, w) && hasEdge(v, w)) {
+                        bestMove = [u, v];
+                        break;
+                    }
+                }
+            }
+            addTriangleEdge(bestMove[0], bestMove[1]);
+        }
+
+        function handleTriangleClick(nx, ny) {
+            if (triState.gameOver) return;
+            if (triState.turn === 2 && gameMode === 'cpu') return;
+            if (!triState.diceRolled) {
+                playTone('error');
+                setGuide('先に「サイコロを振る」を押してね！');
+                return;
+            }
+
+            // 近くの点を探す
+            let clickedDot = null;
+            let minDist = 0.075;
+            for (const d of triState.dots) {
+                const dist = Math.hypot(d.x - nx, d.y - ny);
+                if (dist < minDist) {
+                    minDist = dist;
+                    clickedDot = d.id;
+                }
+            }
+
+            if (clickedDot === null) return;
+
+            if (triState.selectedDot === null) {
+                triState.selectedDot = clickedDot;
+                playTone('tap');
+                renderTriangleBoard();
+            } else if (triState.selectedDot === clickedDot) {
+                triState.selectedDot = null;
+                playTone('tap');
+                renderTriangleBoard();
+            } else {
+                const ok = addTriangleEdge(triState.selectedDot, clickedDot);
+                if (!ok) {
+                    playTone('error');
+                    setGuide('その線（交差・重複）は引けません！別の点を選んでね。');
+                    triState.selectedDot = clickedDot;
+                    renderTriangleBoard();
+                }
+            }
+        }
+
+        function renderTriangleBoard() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. 完成した三角形の塗りつぶし＆手描き風丸印
+            for (const t of triState.triangles) {
+                const pA = triState.dots[t.a];
+                const pB = triState.dots[t.b];
+                const pC = triState.dots[t.c];
+
+                ctx.beginPath();
+                ctx.moveTo(pA.x * w, pA.y * h);
+                ctx.lineTo(pB.x * w, pB.y * h);
+                ctx.lineTo(pC.x * w, pC.y * h);
+                ctx.closePath();
+                ctx.fillStyle = t.player === 1 ? 'rgba(59, 130, 246, 0.14)' : 'rgba(236, 72, 153, 0.14)';
+                ctx.fill();
+
+                // 重心にペンで描いたような丸印
+                const cx = ((pA.x + pB.x + pC.x) / 3) * w;
+                const cy = ((pA.y + pB.y + pC.y) / 3) * h;
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.min(w, h) * 0.025, 0, Math.PI * 2);
+                ctx.strokeStyle = t.player === 1 ? '#2563eb' : '#ec4899';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            // 2. 引かれた線（マーカーペン風）
+            ctx.lineCap = 'round';
+            for (const e of triState.edges) {
+                const p1 = triState.dots[e.u];
+                const p2 = triState.dots[e.v];
+                ctx.beginPath();
+                ctx.moveTo(p1.x * w, p1.y * h);
+                ctx.lineTo(p2.x * w, p2.y * h);
+                ctx.strokeStyle = e.player === 1 ? '#2563eb' : '#ec4899';
+                ctx.lineWidth = 4.5;
+                ctx.stroke();
+            }
+
+            // 3. 選択中の点から引ける候補ガイド
+            if (triState.selectedDot !== null) {
+                const sel = triState.dots[triState.selectedDot];
+                for (const d of triState.dots) {
+                    if (canAddTriangleEdge(sel.id, d.id)) {
+                        ctx.beginPath();
+                        ctx.moveTo(sel.x * w, sel.y * h);
+                        ctx.lineTo(d.x * w, d.y * h);
+                        ctx.setLineDash([6, 6]);
+                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    }
+                }
+            }
+
+            // 4. 黒い点
+            for (const d of triState.dots) {
+                const px = d.x * w;
+                const py = d.y * h;
+                if (triState.selectedDot === d.id) {
+                    ctx.beginPath();
+                    ctx.arc(px, py, 14, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.5)';
+                    ctx.fill();
+                }
+                ctx.beginPath();
+                ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+            }
+        }
+
+        /* ==========================================================================
+           5. ゲーム②：星と車輪の3つ揃え (五芒星ボード / 車輪ボード)
+           ========================================================================== */
+        let starState = {};
+
+        function initStarGame(variant = 'star') {
+            let nodes = [];
+            let edges = [];
+            let lines = [];
+
+            if (variant === 'star') {
+                // 五芒星の10個の交点
+                const cx = 0.5, cy = 0.52;
+                const R = 0.40; // 外側5頂点
+                const r = 0.155; // 内側5交点
+                for (let i = 0; i < 5; i++) {
+                    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+                    nodes.push({ id: i, x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) });
+                }
+                for (let i = 0; i < 5; i++) {
+                    const ang = -Math.PI / 2 + Math.PI / 5 + (i * 2 * Math.PI) / 5;
+                    nodes.push({ id: 5 + i, x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
+                }
+                // 五芒星の5本の直線（各4点）
+                const starLines = [
+                    [0, 5, 6, 2],
+                    [2, 6, 7, 4],
+                    [4, 7, 8, 1],
+                    [1, 8, 9, 3],
+                    [3, 9, 5, 0]
+                ];
+                for (const sl of starLines) {
+                    for (let k = 0; k < sl.length - 1; k++) {
+                        edges.push([sl[k], sl[k + 1]]);
+                    }
+                    // 連続する3点で勝利ライン
+                    lines.push([sl[0], sl[1], sl[2]]);
+                    lines.push([sl[1], sl[2], sl[3]]);
+                }
+            } else {
+                // 車輪ボード（中心1点 + 円周8点 = 9点）
+                const cx = 0.5, cy = 0.5, R = 0.38;
+                nodes.push({ id: 0, x: cx, y: cy });
+                for (let i = 0; i < 8; i++) {
+                    const ang = -Math.PI / 2 + (i * Math.PI) / 4;
+                    nodes.push({ id: i + 1, x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) });
+                }
+                for (let i = 1; i <= 8; i++) {
+                    edges.push([0, i]); // 中心からのスポーク
+                    edges.push([i, i === 8 ? 1 : i + 1]); // 外周
+                }
+                // 中心を通る4本の直径が勝利ライン
+                lines = [
+                    [1, 0, 5],
+                    [2, 0, 6],
+                    [3, 0, 7],
+                    [4, 0, 8]
+                ];
+            }
+
+            starState = {
+                variant,
+                nodes,
+                edges,
+                lines,
+                board: Array(nodes.length).fill(0), // 0:空, 1:P1, 2:P2
+                turn: 1,
+                placed: { 1: 0, 2: 0 },
+                selectedNode: null,
+                gameOver: false
+            };
+
+            updateStarUI();
+            renderStarBoard();
+        }
+
+        function updateStarUI() {
+            updateTurnUI(starState.turn, `${starState.placed[1]}/3個`, `${starState.placed[2]}/3個`, '青コイン', '黄コイン');
+            if (starState.gameOver) return;
+            if (starState.placed[starState.turn] < 3) {
+                setGuide(`空いている丸をタップしてコマを置こう（あと ${3 - starState.placed[starState.turn]} 個）`);
+            } else {
+                setGuide('自分のコマを選んで、線でつながった隣の丸へ動かそう！');
+            }
+        }
+
+        function checkStarWin(player) {
+            for (const line of starState.lines) {
+                if (line.every(idx => starState.board[idx] === player)) return line;
+            }
+            return null;
+        }
+
+        function isStarAdjacent(a, b) {
+            return starState.edges.some(([u, v]) => (u === a && v === b) || (u === b && v === a));
+        }
+
+        function handleStarClick(nx, ny) {
+            if (starState.gameOver) return;
+            if (starState.turn === 2 && gameMode === 'cpu') return;
+
+            let clicked = null;
+            let minDist = 0.08;
+            for (const n of starState.nodes) {
+                const d = Math.hypot(n.x - nx, n.y - ny);
+                if (d < minDist) {
+                    minDist = d;
+                    clicked = n.id;
+                }
+            }
+            if (clicked === null) return;
+
+            const p = starState.turn;
+            if (starState.placed[p] < 3) {
+                // 配置フェーズ
+                if (starState.board[clicked] !== 0) {
+                    playTone('error');
+                    return;
+                }
+                starState.board[clicked] = p;
+                starState.placed[p]++;
+                playTone('draw');
+                afterStarMove();
+            } else {
+                // 移動フェーズ
+                if (starState.board[clicked] === p) {
+                    starState.selectedNode = clicked;
+                    playTone('tap');
+                    renderStarBoard();
+                } else if (starState.board[clicked] === 0 && starState.selectedNode !== null) {
+                    if (isStarAdjacent(starState.selectedNode, clicked)) {
+                        starState.board[starState.selectedNode] = 0;
+                        starState.board[clicked] = p;
+                        starState.selectedNode = null;
+                        playTone('draw');
+                        afterStarMove();
+                    } else {
+                        playTone('error');
+                        setGuide('線で直接つながっている隣の丸にしか動かせません！');
+                    }
+                }
+            }
+        }
+
+        function afterStarMove() {
+            const p = starState.turn;
+            const winLine = checkStarWin(p);
+            if (winLine) {
+                starState.gameOver = true;
+                starState.winLine = winLine;
+                renderStarBoard();
+                setTimeout(() => showWinModal(p, '直線で3つ揃いました！'), 400);
+                return;
+            }
+            starState.turn = p === 1 ? 2 : 1;
+            updateStarUI();
+            renderStarBoard();
+
+            if (starState.turn === 2 && gameMode === 'cpu' && !starState.gameOver) {
+                cpuTimer = setTimeout(cpuPlayStar, 600);
+            }
+        }
+
+        function cpuPlayStar() {
+            if (starState.gameOver || starState.turn !== 2) return;
+            if (starState.placed[2] < 3) {
+                const empties = starState.nodes.map(n => n.id).filter(id => starState.board[id] === 0);
+                const pick = empties[Math.floor(Math.random() * empties.length)];
+                starState.board[pick] = 2;
+                starState.placed[2]++;
+                playTone('draw');
+                afterStarMove();
+            } else {
+                const myPieces = starState.nodes.map(n => n.id).filter(id => starState.board[id] === 2);
+                const moves = [];
+                for (const from of myPieces) {
+                    for (const n of starState.nodes) {
+                        if (starState.board[n.id] === 0 && isStarAdjacent(from, n.id)) {
+                            moves.push({ from, to: n.id });
+                        }
+                    }
+                }
+                if (moves.length > 0) {
+                    const m = moves[Math.floor(Math.random() * moves.length)];
+                    starState.board[m.from] = 0;
+                    starState.board[m.to] = 2;
+                    playTone('draw');
+                    afterStarMove();
+                } else {
+                    starState.turn = 1;
+                    updateStarUI();
+                }
+            }
+        }
+
+        function renderStarBoard() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            // 車輪の外円
+            if (starState.variant === 'wheel') {
+                ctx.beginPath();
+                ctx.arc(0.5 * w, 0.5 * h, 0.38 * Math.min(w, h), 0, Math.PI * 2);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+            }
+
+            // エッジ描画
+            ctx.lineCap = 'round';
+            for (const [u, v] of starState.edges) {
+                if (starState.variant === 'wheel' && u !== 0 && v !== 0) continue; // 外周は円で描画済
+                const p1 = starState.nodes[u];
+                const p2 = starState.nodes[v];
+                ctx.beginPath();
+                ctx.moveTo(p1.x * w, p1.y * h);
+                ctx.lineTo(p2.x * w, p2.y * h);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+            }
+
+            // 勝利ラインハイライト
+            if (starState.winLine) {
+                const first = starState.nodes[starState.winLine[0]];
+                const last = starState.nodes[starState.winLine[starState.winLine.length - 1]];
+                ctx.beginPath();
+                ctx.moveTo(first.x * w, first.y * h);
+                ctx.lineTo(last.x * w, last.y * h);
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
+                ctx.lineWidth = 14;
+                ctx.stroke();
+            }
+
+            // ノードとコイン描画
+            for (const n of starState.nodes) {
+                const px = n.x * w;
+                const py = n.y * h;
+                const val = starState.board[n.id];
+
+                // 移動可能ガイド
+                if (starState.selectedNode !== null && val === 0 && isStarAdjacent(starState.selectedNode, n.id)) {
+                    ctx.beginPath();
+                    ctx.arc(px, py, 16, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+                    ctx.fill();
+                }
+
+                // 土台の白丸
+                ctx.beginPath();
+                ctx.arc(px, py, 13, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // コイン
+                if (val !== 0) {
+                    if (starState.selectedNode === n.id) {
+                        ctx.beginPath();
+                        ctx.arc(px, py, 21, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#ef4444';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(px, py, 16, 0, Math.PI * 2);
+                    ctx.fillStyle = val === 1 ? '#38bdf8' : '#facc15';
+                    ctx.fill();
+                    ctx.strokeStyle = val === 1 ? '#0369a1' : '#a16207';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        /* ==========================================================================
+           6. ゲーム③：はしごコイン入れ替え (1マス前後移動 & 飛び越えレース)
+           ========================================================================== */
+        let ladderState = {};
+
+        function initLadderGame() {
+            // 縦8マスの梯子（0,1,2に黄P2、3,4が空、5,6,7に青P1）
+            ladderState = {
+                cells: [2, 2, 2, 0, 0, 1, 1, 1],
+                turn: 1,
+                selectedIdx: null,
+                gameOver: false
+            };
+            updateLadderUI();
+            renderLadderBoard();
+        }
+
+        function getLadderValidMoves(player) {
+            const moves = [];
+            for (let i = 0; i < 8; i++) {
+                if (ladderState.cells[i] !== player) continue;
+                // 前後（-1: 上方向, +1: 下方向）の両方をチェック
+                for (const dir of [-1, 1]) {
+                    const next1 = i + dir;
+                    const next2 = i + dir * 2;
+                    if (next1 >= 0 && next1 < 8 && ladderState.cells[next1] === 0) {
+                        moves.push({ from: i, to: next1, jump: false });
+                    } else if (next1 >= 0 && next1 < 8 && ladderState.cells[next1] !== 0 &&
+                               next2 >= 0 && next2 < 8 && ladderState.cells[next2] === 0) {
+                        moves.push({ from: i, to: next2, jump: true });
+                    }
+                }
+            }
+            return moves;
+        }
+
+        function updateLadderUI() {
+            const p1Goal = [0, 1, 2].filter(i => ladderState.cells[i] === 1).length;
+            const p2Goal = [5, 6, 7].filter(i => ladderState.cells[i] === 2).length;
+            updateTurnUI(ladderState.turn, `${p1Goal}/3個`, `${p2Goal}/3個`, '青コイン', '黄コイン');
+
+            if (ladderState.gameOver) return;
+            const moves = getLadderValidMoves(ladderState.turn);
+            if (moves.length === 0) {
+                setGuide('動かせるコマがありません！パスします...');
+            } else {
+                setGuide('自分のコマをタップして、前後に1マス移動か飛び越えでゴールを目指そう！');
+            }
+        }
+
+        function handleLadderClick(nx, ny) {
+            if (ladderState.gameOver) return;
+            if (ladderState.turn === 2 && gameMode === 'cpu') return;
+
+            // 縦8段のどこをタップしたか
+            const cellIdx = Math.floor(((ny - 0.06) / 0.88) * 8);
+            if (cellIdx < 0 || cellIdx >= 8) return;
+
+            const p = ladderState.turn;
+            if (ladderState.cells[cellIdx] === p) {
+                ladderState.selectedIdx = cellIdx;
+                playTone('tap');
+                renderLadderBoard();
+            } else if (ladderState.selectedIdx !== null) {
+                const valid = getLadderValidMoves(p).find(m => m.from === ladderState.selectedIdx && m.to === cellIdx);
+                if (valid) {
+                    executeLadderMove(valid.from, valid.to);
+                } else {
+                    playTone('error');
+                }
+            }
+        }
+
+        function executeLadderMove(from, to) {
+            const p = ladderState.turn;
+            ladderState.cells[to] = p;
+            ladderState.cells[from] = 0;
+            ladderState.selectedIdx = null;
+            playTone('draw');
+
+            // 勝利判定
+            const p1Win = [0, 1, 2].every(i => ladderState.cells[i] === 1);
+            const p2Win = [5, 6, 7].every(i => ladderState.cells[i] === 2);
+
+            if (p1Win || p2Win) {
+                ladderState.gameOver = true;
+                updateLadderUI();
+                renderLadderBoard();
+                setTimeout(() => showWinModal(p1Win ? 1 : 2, '3つすべて反対側のゴールに到達！'), 400);
+                return;
+            }
+
+            // ターン交代（次のプレイヤーが動けない場合は自動パス）
+            let nextP = p === 1 ? 2 : 1;
+            if (getLadderValidMoves(nextP).length === 0) {
+                if (getLadderValidMoves(p).length === 0) {
+                    ladderState.gameOver = true;
+                    setTimeout(() => showWinModal(0, 'お互い動けなくなりました！'), 400);
+                    return;
+                }
+                nextP = p; // 相手が動けないので続行
+            }
+
+            ladderState.turn = nextP;
+            updateLadderUI();
+            renderLadderBoard();
+
+            if (ladderState.turn === 2 && gameMode === 'cpu') {
+                cpuTimer = setTimeout(() => {
+                    const moves = getLadderValidMoves(2);
+                    if (moves.length > 0) {
+                        // CPUは下方向（ゴール方向: to > from）への移動・飛び越えを優先
+                        const forwardMoves = moves.filter(m => m.to > m.from);
+                        const pool = forwardMoves.length > 0 ? forwardMoves : moves;
+                        const jumpMoves = pool.filter(m => m.jump);
+                        const chosen = jumpMoves.length > 0
+                            ? jumpMoves[Math.floor(Math.random() * jumpMoves.length)]
+                            : pool[Math.floor(Math.random() * pool.length)];
+                        executeLadderMove(chosen.from, chosen.to);
+                    }
+                }, 600);
+            }
+        }
+
+        function renderLadderBoard() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            const boxW = Math.min(w * 0.36, 130);
+            const startX = (w - boxW) / 2;
+            const topY = h * 0.06;
+            const totalH = h * 0.88;
+            const cellH = totalH / 8;
+
+            const validTargets = ladderState.selectedIdx !== null
+                ? getLadderValidMoves(ladderState.turn).filter(m => m.from === ladderState.selectedIdx).map(m => m.to)
+                : [];
+
+            for (let i = 0; i < 8; i++) {
+                const y = topY + i * cellH;
+                // ゴールエリア背景色
+                if (i <= 2) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+                    ctx.fillRect(startX, y, boxW, cellH);
+                } else if (i >= 5) {
+                    ctx.fillStyle = 'rgba(250, 204, 21, 0.15)';
+                    ctx.fillRect(startX, y, boxW, cellH);
+                }
+
+                // 移動可能ハイライト
+                if (validTargets.includes(i)) {
+                    ctx.fillStyle = 'rgba(34, 197, 94, 0.35)';
+                    ctx.fillRect(startX, y, boxW, cellH);
+                }
+
+                // 枠線
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(startX, y, boxW, cellH);
+
+                // コイン描画
+                const val = ladderState.cells[i];
+                if (val !== 0) {
+                    const cx = w / 2;
+                    const cy = y + cellH / 2;
+                    const r = Math.min(boxW, cellH) * 0.34;
+
+                    if (ladderState.selectedIdx === i) {
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#ef4444';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = val === 1 ? '#38bdf8' : '#facc15';
+                    ctx.fill();
+                    ctx.strokeStyle = val === 1 ? '#0369a1' : '#a16207';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+
+            // ゴールラベル
+            ctx.font = 'bold 12px "Zen Maru Gothic", sans-serif';
+            ctx.fillStyle = '#0284c7';
+            ctx.textAlign = 'left';
+            ctx.fillText('▲ 青ゴール', startX + boxW + 10, topY + cellH * 1.5);
+            ctx.fillStyle = '#ca8a04';
+            ctx.fillText('▼ 黄ゴール', startX + boxW + 10, topY + cellH * 6.5);
+        }
+
+        /* ==========================================================================
+           7. ゲーム④：砂時計の飛び越え陣取り（動画の5枚ずつ・飛び越え獲得ルール）
+           ========================================================================== */
+        let hgState = {};
+
+        function initHourglassGame() {
+            // 動画の盤面：11交点（上段3、上中段2、中央1、下中段2、下段3）
+            // 中央タテ線はなく、上下横線・中間横線・ナナメ2本で構成
+            const nodes = [
+                { id: 0, x: 0.22, y: 0.12 }, // 上左
+                { id: 1, x: 0.50, y: 0.12 }, // 上中
+                { id: 2, x: 0.78, y: 0.12 }, // 上右
+                { id: 3, x: 0.36, y: 0.31 }, // 上中段左
+                { id: 4, x: 0.64, y: 0.31 }, // 上中段右
+                { id: 5, x: 0.50, y: 0.50 }, // 中央
+                { id: 6, x: 0.36, y: 0.69 }, // 下中段左
+                { id: 7, x: 0.64, y: 0.69 }, // 下中段右
+                { id: 8, x: 0.22, y: 0.88 }, // 下左
+                { id: 9, x: 0.50, y: 0.88 }, // 下中
+                { id: 10, x: 0.78, y: 0.88 } // 下右
+            ];
+            const edges = [
+                // 横線
+                [0, 1], [1, 2],
+                [3, 4],
+                [6, 7],
+                [8, 9], [9, 10],
+                // 左上〜右下ナナメ線
+                [0, 3], [3, 5], [5, 7], [7, 10],
+                // 右上〜左下ナナメ線
+                [2, 4], [4, 5], [5, 6], [6, 8]
+            ];
+            // 一直線上で3点が並ぶ飛び越えライン（[始点, 飛び越える中間点, 着地点]）
+            const jumpLines = [
+                [0, 1, 2], [2, 1, 0],
+                [8, 9, 10], [10, 9, 8],
+                [0, 3, 5], [5, 3, 0],
+                [3, 5, 7], [7, 5, 3],
+                [5, 7, 10], [10, 7, 5],
+                [2, 4, 5], [5, 4, 2],
+                [4, 5, 6], [6, 5, 4],
+                [5, 6, 8], [8, 6, 5]
+            ];
+
+            hgState = {
+                nodes,
+                edges,
+                jumpLines,
+                // 上5枚がP2(黄: 0,1,2,3,4)、中央(5)が空、下5枚がP1(青: 6,7,8,9,10)
+                board: [2, 2, 2, 2, 2, 0, 1, 1, 1, 1, 1],
+                turn: 1,
+                selectedNode: null,
+                captured: { 1: 0, 2: 0 },
+                gameOver: false
+            };
+            updateHourglassUI();
+            renderHourglassBoard();
+        }
+
+        function getHgValidMoves(player) {
+            const opponent = player === 1 ? 2 : 1;
+            const moves = [];
+
+            // 1. 隣接する空きマスへの1マス移動
+            for (let i = 0; i < hgState.nodes.length; i++) {
+                if (hgState.board[i] !== player) continue;
+                for (const [u, v] of hgState.edges) {
+                    const target = u === i ? v : (v === i ? u : -1);
+                    if (target !== -1 && hgState.board[target] === 0) {
+                        moves.push({ from: i, to: target, capture: null });
+                    }
+                }
+            }
+
+            // 2. 直線上の相手のコマを飛び越えて取る手
+            for (const [from, over, to] of hgState.jumpLines) {
+                if (hgState.board[from] === player &&
+                    hgState.board[over] === opponent &&
+                    hgState.board[to] === 0) {
+                    moves.push({ from, to, capture: over });
+                }
+            }
+
+            return moves;
+        }
+
+        function updateHourglassUI() {
+            const p1Remain = hgState.board.filter(v => v === 1).length;
+            const p2Remain = hgState.board.filter(v => v === 2).length;
+            updateTurnUI(hgState.turn, `残${p1Remain}枚`, `残${p2Remain}枚`, '青コイン', '黄コイン');
+            if (!hgState.gameOver) {
+                const canJump = getHgValidMoves(hgState.turn).some(m => m.capture !== null);
+                setGuide(canJump
+                    ? 'チャンス！相手のコマを飛び越えてゲットできます！'
+                    : 'コマを選んで1マス移動か、相手のコマを飛び越えて取ろう！');
+            }
+        }
+
+        function handleHourglassClick(nx, ny) {
+            if (hgState.gameOver) return;
+            if (hgState.turn === 2 && gameMode === 'cpu') return;
+
+            let clicked = null;
+            let minDist = 0.08;
+            for (const n of hgState.nodes) {
+                const d = Math.hypot(n.x - nx, n.y - ny);
+                if (d < minDist) {
+                    minDist = d;
+                    clicked = n.id;
+                }
+            }
+            if (clicked === null) return;
+
+            const p = hgState.turn;
+            if (hgState.board[clicked] === p) {
+                hgState.selectedNode = clicked;
+                playTone('tap');
+                renderHourglassBoard();
+            } else if (hgState.selectedNode !== null) {
+                const valid = getHgValidMoves(p).find(m => m.from === hgState.selectedNode && m.to === clicked);
+                if (valid) {
+                    executeHgMove(valid);
+                } else {
+                    playTone('error');
+                }
+            }
+        }
+
+        function executeHgMove(move) {
+            const p = hgState.turn;
+            hgState.board[move.from] = 0;
+            hgState.board[move.to] = p;
+            hgState.selectedNode = null;
+
+            if (move.capture !== null) {
+                hgState.board[move.capture] = 0;
+                hgState.captured[p]++;
+                playTone('point');
+            } else {
+                playTone('draw');
+            }
+
+            const nextP = p === 1 ? 2 : 1;
+            const oppRemain = hgState.board.filter(v => v === nextP).length;
+
+            // 1. 相手のコマをすべて取ったら勝利
+            if (oppRemain === 0) {
+                hgState.gameOver = true;
+                updateHourglassUI();
+                renderHourglassBoard();
+                setTimeout(() => showWinModal(p, '相手のコマをすべてゲットしました！'), 400);
+                return;
+            }
+
+            // 2. 相手がどこにも動けない場合も勝利
+            const nextMoves = getHgValidMoves(nextP);
+            if (nextMoves.length === 0) {
+                hgState.gameOver = true;
+                updateHourglassUI();
+                renderHourglassBoard();
+                setTimeout(() => showWinModal(p, '相手が動けなくなりました！'), 400);
+                return;
+            }
+
+            hgState.turn = nextP;
+            updateHourglassUI();
+            renderHourglassBoard();
+
+            if (hgState.turn === 2 && gameMode === 'cpu') {
+                cpuTimer = setTimeout(() => {
+                    const moves = getHgValidMoves(2);
+                    if (moves.length > 0) {
+                        // CPU: 相手のコマを取れる手（capture !== null）を最優先
+                        const jumpMoves = moves.filter(m => m.capture !== null);
+                        const pool = jumpMoves.length > 0 ? jumpMoves : moves;
+                        const chosen = pool[Math.floor(Math.random() * pool.length)];
+                        executeHgMove(chosen);
+                    }
+                }, 600);
+            }
+        }
+
+        function renderHourglassBoard() {
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+            ctx.clearRect(0, 0, w, h);
+
+            ctx.lineCap = 'round';
+            for (const [u, v] of hgState.edges) {
+                const p1 = hgState.nodes[u];
+                const p2 = hgState.nodes[v];
+                ctx.beginPath();
+                ctx.moveTo(p1.x * w, p1.y * h);
+                ctx.lineTo(p2.x * w, p2.y * h);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
+
+            const selectedMoves = hgState.selectedNode !== null
+                ? getHgValidMoves(hgState.turn).filter(m => m.from === hgState.selectedNode)
+                : [];
+
+            for (const n of hgState.nodes) {
+                const px = n.x * w;
+                const py = n.y * h;
+                const val = hgState.board[n.id];
+                const moveToHere = selectedMoves.find(m => m.to === n.id);
+
+                if (moveToHere) {
+                    ctx.beginPath();
+                    ctx.arc(px, py, 19, 0, Math.PI * 2);
+                    // 飛び越え獲得できるマスはオレンジ、通常移動は緑で強調
+                    ctx.fillStyle = moveToHere.capture !== null
+                        ? 'rgba(249, 115, 22, 0.45)'
+                        : 'rgba(34, 197, 94, 0.35)';
+                    ctx.fill();
+                }
+
+                ctx.beginPath();
+                ctx.arc(px, py, 11, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                if (val !== 0) {
+                    if (hgState.selectedNode === n.id) {
+                        ctx.beginPath();
+                        ctx.arc(px, py, 21, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#ef4444';
+                        ctx.lineWidth = 3;
+                        ctx.stroke();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(px, py, 16, 0, Math.PI * 2);
+                    ctx.fillStyle = val === 1 ? '#38bdf8' : '#facc15';
+                    ctx.fill();
+                    ctx.strokeStyle = val === 1 ? '#0369a1' : '#a16207';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        /* ==========================================================================
+           8. ゲーム⑤：進化版〇×ゲーム (アルティメット・ティックタックトー)
+           ========================================================================== */
+        let ultState = {};
+
+        function initUltimateGame() {
+            ultState = {
+                // boards[大枠0-8][小枠0-8] = 0 | 1(〇) | 2(×)
+                boards: Array.from({ length: 9 }, () => Array(9).fill(0)),
+                macro: Array(9).fill(0), // 0:未決着, 1:〇勝利, 2:×勝利, 3:引分
+                activeBoard: -1, // -1はどこでも打てる
+                turn: 1,
+                gameOver: false
+            };
+            renderUltimateGrid();
+            updateUltimateUI();
+        }
+
+        function check3InRow(arr, player) {
+            const wins = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+            return wins.some(w => w.every(i => arr[i] === player));
+        }
+
+        function updateUltimateUI() {
+            const p1Wins = ultState.macro.filter(v => v === 1).length;
+            const p2Wins = ultState.macro.filter(v => v === 2).length;
+            updateTurnUI(ultState.turn, `${p1Wins}枠`, `${p2Wins}枠`, '〇 オレンジ', '× ブルー');
+            if (!ultState.gameOver) {
+                if (ultState.activeBoard === -1) {
+                    setGuide('緑色に光っている好きな枠のマスに打てます！');
+                } else {
+                    setGuide('緑色に光っている指定の枠の中に打ってください！');
+                }
+            }
+        }
+
+        function handleUltimateCellClick(bIdx, cIdx) {
+            if (ultState.gameOver) return;
+            if (ultState.turn === 2 && gameMode === 'cpu') return;
+            if (ultState.activeBoard !== -1 && ultState.activeBoard !== bIdx) {
+                playTone('error');
+                setGuide('緑色に光っている枠の中にしか打てません！');
+                return;
+            }
+            if (ultState.macro[bIdx] !== 0 || ultState.boards[bIdx][cIdx] !== 0) {
+                playTone('error');
+                return;
+            }
+
+            executeUltimateMove(bIdx, cIdx);
+        }
+
+        function executeUltimateMove(bIdx, cIdx) {
+            const p = ultState.turn;
+            ultState.boards[bIdx][cIdx] = p;
+
+            // 小枠の勝敗判定
+            if (check3InRow(ultState.boards[bIdx], p)) {
+                ultState.macro[bIdx] = p;
+                playTone('point');
+            } else if (ultState.boards[bIdx].every(v => v !== 0)) {
+                ultState.macro[bIdx] = 3; // 引き分け
+                playTone('draw');
+            } else {
+                playTone('draw');
+            }
+
+            // 大枠の勝敗判定
+            if (check3InRow(ultState.macro, p)) {
+                ultState.gameOver = true;
+                renderUltimateGrid();
+                updateUltimateUI();
+                setTimeout(() => showWinModal(p, '大きな枠で3つ揃いました！'), 400);
+                return;
+            }
+            if (ultState.macro.every(v => v !== 0)) {
+                ultState.gameOver = true;
+                renderUltimateGrid();
+                updateUltimateUI();
+                setTimeout(() => showWinModal(0, 'すべての枠が埋まりました！'), 400);
+                return;
+            }
+
+            // 次のプレイヤーが打つべき大枠を決定
+            ultState.activeBoard = ultState.macro[cIdx] === 0 ? cIdx : -1;
+            ultState.turn = p === 1 ? 2 : 1;
+            renderUltimateGrid();
+            updateUltimateUI();
+
+            if (ultState.turn === 2 && gameMode === 'cpu') {
+                cpuTimer = setTimeout(cpuPlayUltimate, 550);
+            }
+        }
+
+        function cpuPlayUltimate() {
+            if (ultState.gameOver || ultState.turn !== 2) return;
+            const validMoves = [];
+            for (let b = 0; b < 9; b++) {
+                if (ultState.activeBoard !== -1 && ultState.activeBoard !== b) continue;
+                if (ultState.macro[b] !== 0) continue;
+                for (let c = 0; c < 9; c++) {
+                    if (ultState.boards[b][c] === 0) validMoves.push([b, c]);
+                }
+            }
+            if (validMoves.length > 0) {
+                const [b, c] = validMoves[Math.floor(Math.random() * validMoves.length)];
+                executeUltimateMove(b, c);
+            }
+        }
+
+        function renderUltimateGrid() {
+            const container = document.getElementById('ultimateGridContainer');
+            container.innerHTML = '';
+
+            for (let b = 0; b < 9; b++) {
+                const isTarget = !ultState.gameOver && ultState.macro[b] === 0 && (ultState.activeBoard === -1 || ultState.activeBoard === b);
+                const subBox = document.createElement('div');
+                subBox.className = `relative grid grid-cols-3 gap-0.5 p-1 rounded-lg transition-all ${
+                    isTarget ? 'bg-emerald-100 ring-2 ring-emerald-500' : 'bg-white'
+                }`;
+
+                for (let c = 0; c < 9; c++) {
+                    const val = ultState.boards[b][c];
+                    const cell = document.createElement('button');
+                    cell.className = 'aspect-square bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-xs flex items-center justify-center font-black text-sm sm:text-base transition';
+                    if (val === 1) {
+                        cell.innerHTML = '<span class="text-orange-500">〇</span>';
+                    } else if (val === 2) {
+                        cell.innerHTML = '<span class="text-blue-600">✕</span>';
+                    }
+                    cell.onclick = () => handleUltimateCellClick(b, c);
+                    subBox.appendChild(cell);
+                }
+
+                // 大枠がすでに決着済みのオーバーレイ表示
+                if (ultState.macro[b] !== 0) {
+                    const overlay = document.createElement('div');
+                    overlay.className = 'absolute inset-0 rounded-lg flex items-center justify-center backdrop-blur-[1px] font-black text-5xl sm:text-6xl pointer-events-none';
+                    if (ultState.macro[b] === 1) {
+                        overlay.classList.add('bg-orange-500/25', 'text-orange-600');
+                        overlay.textContent = '〇';
+                    } else if (ultState.macro[b] === 2) {
+                        overlay.classList.add('bg-blue-500/25', 'text-blue-600');
+                        overlay.textContent = '✕';
+                    } else {
+                        overlay.classList.add('bg-slate-400/30', 'text-slate-600', 'text-2xl');
+                        overlay.textContent = '引分';
+                    }
+                    subBox.appendChild(overlay);
+                }
+
+                container.appendChild(subBox);
+            }
+        }
+
+        /* ==========================================================================
+           9. キャンバス共通入力ハンドラ (マウス & タッチ両対応)
+           ========================================================================== */
+        function handleCanvasPointer(e) {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const nx = (clientX - rect.left) / rect.width;
+            const ny = (clientY - rect.top) / rect.height;
+
+            if (currentGame === 'triangle') handleTriangleClick(nx, ny);
+            else if (currentGame === 'star') handleStarClick(nx, ny);
+            else if (currentGame === 'ladder') handleLadderClick(nx, ny);
+            else if (currentGame === 'hourglass') handleHourglassClick(nx, ny);
+        }
+
+        canvas.addEventListener('pointerdown', handleCanvasPointer);
+
+    </script>
+</body>
+</html>
