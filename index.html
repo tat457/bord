@@ -563,8 +563,8 @@
                 html: `
                     <p><strong>1. サイコロを振る：</strong>自分の番が来たらサイコロを振ります。出た目の数だけ線を引けます。</p>
                     <p><strong>2. 点と点をつなぐ：</strong>2つの点を順番にタップしてまっすぐな線を引きます（すでに引いてある線や、他の線と交差する線は引けません）。</p>
-                    <p><strong>3. 三角形を作ったら得点！：</strong>自分の線で三角形（中に他の点が入っていない最小の三角形）が完成すると、自分のマークが付き1ポイント獲得！</p>
-                    <p><strong>4. 勝敗：</strong>もうどこにも線が引けなくなったらゲーム終了！三角形を多く作った人の勝ちです。</p>
+                    <p><strong>3. 図形を作ったら得点！：</strong>設定したモード（△三角・□四角・両方）に合わせて、自分の線で囲んだ図形が完成するとマークが付きポイント獲得！</p>
+                    <p><strong>4. 勝敗：</strong>もうどこにも線が引けなくなったらゲーム終了！図形を多く作った人の勝ちです。</p>
                 `
             },
             star: {
@@ -641,13 +641,18 @@
             if (currentGame === 'triangle') {
                 document.getElementById('currentGameTitle').textContent = 'サイコロ三角陣取り';
                 optionsBar.innerHTML = `
-                    <select id="triDotCountSelect" onchange="initTriangleGame(Number(this.value))" class="border-2 border-slate-700 rounded-lg px-2 py-1 text-xs font-bold bg-slate-50">
+                    <select id="triShapeModeSelect" onchange="changeTriangleShapeMode(this.value)" class="border-2 border-slate-700 rounded-lg px-2 py-1 text-xs font-bold bg-amber-50">
+                        <option value="triangle" selected>△ 三角のみ</option>
+                        <option value="quad">□ 四角のみ</option>
+                        <option value="both">△□ 両方OK</option>
+                    </select>
+                    <select id="triDotCountSelect" onchange="initTriangleGame(Number(this.value), document.getElementById('triShapeModeSelect').value)" class="border-2 border-slate-700 rounded-lg px-2 py-1 text-xs font-bold bg-slate-50">
                         <option value="8">点 8個 (サクッと)</option>
                         <option value="11" selected>点 11個 (ふつう)</option>
                         <option value="14">点 14個 (じっくり)</option>
                     </select>
                 `;
-                initTriangleGame(11);
+                initTriangleGame(11, 'triangle');
             } else if (currentGame === 'star') {
                 document.getElementById('currentGameTitle').textContent = '星と車輪の3つ揃え';
                 optionsBar.innerHTML = `
@@ -691,11 +696,16 @@
         }
 
         /* ==========================================================================
-           4. ゲーム①：サイコロ三角陣取り (動画のゲーム完全再現)
+           4. ゲーム①：サイコロ三角陣取り (動画のゲーム完全再現＋四角形対応)
            ========================================================================== */
         let triState = {};
 
-        function initTriangleGame(numDots = 11) {
+        function changeTriangleShapeMode(mode) {
+            const dotCount = Number(document.getElementById('triDotCountSelect')?.value || 11);
+            initTriangleGame(dotCount, mode);
+        }
+
+        function initTriangleGame(numDots = 11, shapeMode = 'triangle') {
             // ランダムだが重なりすぎない点の配置を生成（正規化座標 0.08 ~ 0.92）
             const dots = [];
             let attempts = 0;
@@ -731,7 +741,8 @@
             triState = {
                 dots,
                 edges: [], // { u, v, player }
-                triangles: [], // { a, b, c, player }
+                polygons: [], // { verts: [id...], player, type: 3|4 }
+                shapeMode, // 'triangle' | 'quad' | 'both'
                 turn: 1,
                 diceRolled: false,
                 diceValue: 0,
@@ -819,6 +830,19 @@
             return s > 0.001 && t > 0.001 && (1 - s - t) > 0.001;
         }
 
+        // 点Pが多角形(vertsの順序付き配列)の内部にあるか判定（レイキャスティング法）
+        function pointInPolygon(p, polyVerts) {
+            let inside = false;
+            for (let i = 0, j = polyVerts.length - 1; i < polyVerts.length; j = i++) {
+                const xi = polyVerts[i].x, yi = polyVerts[i].y;
+                const xj = polyVerts[j].x, yj = polyVerts[j].y;
+                const intersect = ((yi > p.y) !== (yj > p.y)) &&
+                    (p.x < (xj - xi) * (p.y - yi) / ((yj - yi) || 1e-9) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
         function canAddTriangleEdge(u, v) {
             if (u === v) return false;
             // 既存エッジ確認
@@ -859,36 +883,63 @@
             const player = triState.turn;
             triState.edges.push({ u, v, player });
 
-            // 新しく完成した三角形を検出（中に他の点を含まない最小三角形のみ）
-            let newTris = 0;
+            // 新しく完成した図形（三角形・四角形）を検出
+            let newShapes = 0;
             const n = triState.dots.length;
             const hasEdge = (a, b) => triState.edges.some(e => (e.u === a && e.v === b) || (e.u === b && e.v === a));
+            const shapeExists = (verts) => {
+                const key = [...verts].sort((a, b) => a - b).join(',');
+                return triState.polygons.some(p => [...p.verts].sort((a, b) => a - b).join(',') === key);
+            };
 
-            for (let w = 0; w < n; w++) {
-                if (w === u || w === v) continue;
-                if (hasEdge(u, w) && hasEdge(v, w)) {
-                    // 三角形(u, v, w)の内部に他の点がないか確認
-                    let containsDot = false;
-                    for (let k = 0; k < n; k++) {
-                        if (k === u || k === v || k === w) continue;
-                        if (pointInTriangle(triState.dots[k], triState.dots[u], triState.dots[v], triState.dots[w])) {
-                            containsDot = true;
-                            break;
+            // 1. 三角形の検出 ('triangle' または 'both')
+            if (triState.shapeMode === 'triangle' || triState.shapeMode === 'both') {
+                for (let w = 0; w < n; w++) {
+                    if (w === u || w === v) continue;
+                    if (hasEdge(u, w) && hasEdge(v, w)) {
+                        let containsDot = false;
+                        for (let k = 0; k < n; k++) {
+                            if (k === u || k === v || k === w) continue;
+                            if (pointInTriangle(triState.dots[k], triState.dots[u], triState.dots[v], triState.dots[w])) {
+                                containsDot = true;
+                                break;
+                            }
                         }
-                    }
-                    if (!containsDot) {
-                        const sorted = [u, v, w].sort((a, b) => a - b);
-                        const exists = triState.triangles.some(t => t.a === sorted[0] && t.b === sorted[1] && t.c === sorted[2]);
-                        if (!exists) {
-                            triState.triangles.push({ a: sorted[0], b: sorted[1], c: sorted[2], player });
+                        if (!containsDot && !shapeExists([u, v, w])) {
+                            triState.polygons.push({ verts: [u, v, w], player, type: 3 });
                             triState.scores[player]++;
-                            newTris++;
+                            newShapes++;
                         }
                     }
                 }
             }
 
-            if (newTris > 0) {
+            // 2. 四角形の検出 ('quad' または 'both')
+            if (triState.shapeMode === 'quad' || triState.shapeMode === 'both') {
+                for (let a = 0; a < n; a++) {
+                    if (a === u || a === v || !hasEdge(u, a)) continue;
+                    for (let b = 0; b < n; b++) {
+                        if (b === u || b === v || b === a || !hasEdge(v, b) || !hasEdge(a, b)) continue;
+                        // 対角線が内部にあるかではなく、まず単純な4辺サイクル u - a - b - v をチェック
+                        const polyCoords = [triState.dots[u], triState.dots[a], triState.dots[b], triState.dots[v]];
+                        let containsDot = false;
+                        for (let k = 0; k < n; k++) {
+                            if (k === u || k === v || k === a || k === b) continue;
+                            if (pointInPolygon(triState.dots[k], polyCoords)) {
+                                containsDot = true;
+                                break;
+                            }
+                        }
+                        if (!containsDot && !shapeExists([u, a, b, v])) {
+                            triState.polygons.push({ verts: [u, a, b, v], player, type: 4 });
+                            triState.scores[player]++;
+                            newShapes++;
+                        }
+                    }
+                }
+            }
+
+            if (newShapes > 0) {
                 playTone('point');
             } else {
                 playTone('draw');
@@ -998,26 +1049,25 @@
             const h = canvas.height / (window.devicePixelRatio || 1);
             ctx.clearRect(0, 0, w, h);
 
-            // 1. 完成した三角形の塗りつぶし＆手描き風丸印
-            for (const t of triState.triangles) {
-                const pA = triState.dots[t.a];
-                const pB = triState.dots[t.b];
-                const pC = triState.dots[t.c];
-
+            // 1. 完成した図形（三角形・四角形）の塗りつぶし＆手描き風マーク
+            for (const poly of triState.polygons) {
+                const pts = poly.verts.map(id => triState.dots[id]);
                 ctx.beginPath();
-                ctx.moveTo(pA.x * w, pA.y * h);
-                ctx.lineTo(pB.x * w, pB.y * h);
-                ctx.lineTo(pC.x * w, pC.y * h);
+                ctx.moveTo(pts[0].x * w, pts[0].y * h);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i].x * w, pts[i].y * h);
+                }
                 ctx.closePath();
-                ctx.fillStyle = t.player === 1 ? 'rgba(59, 130, 246, 0.14)' : 'rgba(236, 72, 153, 0.14)';
+                ctx.fillStyle = poly.player === 1 ? 'rgba(59, 130, 246, 0.14)' : 'rgba(236, 72, 153, 0.14)';
                 ctx.fill();
 
-                // 重心にペンで描いたような丸印
-                const cx = ((pA.x + pB.x + pC.x) / 3) * w;
-                const cy = ((pA.y + pB.y + pC.y) / 3) * h;
+                // 重心にペンで描いたような丸印（四角形は少し大きく二重丸風）
+                const cx = (pts.reduce((acc, p) => acc + p.x, 0) / pts.length) * w;
+                const cy = (pts.reduce((acc, p) => acc + p.y, 0) / pts.length) * h;
+                const r = Math.min(w, h) * (poly.type === 4 ? 0.032 : 0.025);
                 ctx.beginPath();
-                ctx.arc(cx, cy, Math.min(w, h) * 0.025, 0, Math.PI * 2);
-                ctx.strokeStyle = t.player === 1 ? '#2563eb' : '#ec4899';
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.strokeStyle = poly.player === 1 ? '#2563eb' : '#ec4899';
                 ctx.lineWidth = 3;
                 ctx.stroke();
             }
